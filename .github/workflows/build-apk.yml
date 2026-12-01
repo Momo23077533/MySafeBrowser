@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
@@ -40,3 +42,19 @@ jobs:
           name: SafeBrowser-32bit-armeabi-v7a
           path: app/build/outputs/apk/github/debug/*armeabi-v7a*.apk
           if-no-files-found: error
+
+      - name: Publish APKs to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          TAG="latest"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "SafeBrowser Latest Build" \
+              --notes "Direct APK downloads for Android (no login or zip extraction required)."
+          fi
+          for apk in app/build/outputs/apk/github/debug/*arm64-v8a*.apk app/build/outputs/apk/github/debug/*armeabi-v7a*.apk; do
+            echo "Uploading $apk to release $TAG..."
+            gh release upload "$TAG" "$apk" --clobber
+          done
